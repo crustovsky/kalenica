@@ -121,7 +121,8 @@ On first run a `config.json` with the defaults below is created next to
 | `modules.battery.low` / `.critical` | `20` / `10` | %, pulse / persistent alert |
 | `modules.notifications.timeout` | `5000` | ms, non-critical cards |
 | `modules.osd.hideDelay` | `1500` | ms |
-| `modules.screenshot.directory` | `~/Pictures` | |
+| `modules.screenshot.directory` | `~/Pictures` | where screenshots are saved |
+| `modules.screenshot.editor` | `[]` | annotation tool command, the file is appended (e.g. `["satty", "--filename"]`); adds an edit button (and `E`) to the area selection, empty hides it |
 | `modules.launcher.command` | `["vicinae", "toggle"]` | launcher button |
 | `modules.power.lockCommand` | `["uwsm", "app", "--", "hyprlock"]` | lock button |
 | `modules.cpu.clickCommand` | `["resources"]` | CPU module click |

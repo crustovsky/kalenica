@@ -75,6 +75,9 @@ Singleton {
 
     component ScreenshotConfig: JsonObject {
         property string directory: "~/Pictures"
+        // argv of an annotation tool, the file is appended; empty hides
+        // the area selection's edit button
+        property list<string> editor: []
     }
 
     component LauncherConfig: JsonObject {

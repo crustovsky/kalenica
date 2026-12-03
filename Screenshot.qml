@@ -11,7 +11,9 @@ import Quickshell.Wayland
 // (via ToplevelManager, so no geometry math), area = slurp-style drag
 // selection that holds for adjustment (edge/corner resize, interior move,
 // arrow nudge, Shift+arrow resize) with an x/y/w/h readout pill; Enter or
-// the pill's check button captures, Esc/right-click cancels (so does an
+// the pill's check button captures, E or the pencil button captures and
+// hands the file to modules.screenshot.editor (hidden while that is empty;
+// no card then, the editor is the feedback), Esc/right-click cancels (so does an
 // outside click released within 4px). Captures come from ScreencopyView +
 // grabToImage at source resolution; paintCursor stays off, so grimblast's
 // cursor-hiding virtual monitor (which blinked the bar via the
@@ -38,9 +40,13 @@ Scope {
             + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".png";
     }
 
-    function finish(file: string, what: string): void {
+    function finish(file: string, what: string, edit: bool): void {
         // the redirect needs a shell; the path rides in as $1, not in the text
         proc.exec(["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", file]);
+        if (edit) {
+            Quickshell.execDetached([...Config.modules.screenshot.editor, file]);
+            return;
+        }
         notifications.notify("Screenshot",
             `${what} copied to buffer and saved to ${file}`, "file://" + file,
             [{ identifier: "open", text: "Open",
@@ -113,7 +119,7 @@ Scope {
                         const ok = res.saveToFile(file);
                         root.fullSource = null;
                         if (ok)
-                            root.finish(file, root.pendingWhat);
+                            root.finish(file, root.pendingWhat, false);
                     }, size));
                 }
             }
@@ -148,9 +154,15 @@ Scope {
                 curY = y + h;
             }
 
-            function confirm(): void {
-                if (mode !== "adjust")
+            // set by confirm(true): the capture goes to the editor
+            property bool edit: false
+            readonly property bool canEdit:
+                Config.modules.screenshot.editor.length > 0
+
+            function confirm(toEditor: bool): void {
+                if (mode !== "adjust" || (toEditor && !canEdit))
                     return;
+                edit = toEditor;
                 mode = "capture";
                 settle.start();
             }
@@ -184,7 +196,11 @@ Scope {
                     if (sel.mode !== "adjust")
                         return;
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        sel.confirm();
+                        sel.confirm(false);
+                        return;
+                    }
+                    if (event.key === Qt.Key_E) {
+                        sel.confirm(true);
                         return;
                     }
                     const d = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0],
@@ -442,7 +458,33 @@ Scope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: sel.confirm()
+                                onClicked: sel.confirm(false)
+                            }
+                        }
+
+                        Rectangle {
+                            id: editBtn
+                            visible: sel.mode === "adjust" && sel.canEdit
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 20
+                            height: 20
+                            radius: 4
+                            color: editArea.containsMouse ? Theme.bgHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: Config.timing.hoverFade } }
+
+                            BarText {
+                                anchors.centerIn: parent
+                                text: "✎"
+                                color: editArea.containsMouse ? Theme.fgHover : Theme.fg
+                                Behavior on color { ColorAnimation { duration: Config.timing.hoverFade } }
+                            }
+
+                            MouseArea {
+                                id: editArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: sel.confirm(true)
                             }
                         }
                     }
@@ -487,9 +529,11 @@ Scope {
                                 Math.round(sel.selH * sourceSize.height / sel.height));
                             Qt.callLater(() => clipper.grabToImage(res => {
                                 const ok = res.saveToFile(file);
+                                // read before the overlay goes away
+                                const edit = sel.edit;
                                 root.selecting = false;
                                 if (ok)
-                                    root.finish(file, "Area");
+                                    root.finish(file, "Area", edit);
                             }, size));
                         }
                     }
